@@ -23,6 +23,7 @@
 //   NEWS_DAYS        days of approved news in /api/site (default 90); older stories still open via /api/news/<id>
 //   REFRESH_SECONDS  how often the news source is read again (default 120)
 //   APPS_REPO        the GitHub repo whose Actions build and release the mobile apps ("owner/name"); none = no downloads
+//   GITHUB_TOKEN     optional: a read-only token, so GitHub's API isn't rate limited (else apps.js uses the releases feed)
 // Without MONGODB_URI and NEWS_API_URL only content/ is served.
 const http = require('http');
 const fs = require('fs');
@@ -121,7 +122,7 @@ if (require.main === module) {
     const { fetchRemote } = require('./remote');
     db = { fetchFromMongo: () => fetchRemote(process.env.NEWS_API_URL, { days }), findNews: async () => null };
   }
-  const apps = process.env.APPS_REPO ? require('./apps').createApps({ repo: process.env.APPS_REPO }) : null;
+  const apps = process.env.APPS_REPO ? require('./apps').createApps({ repo: process.env.APPS_REPO, token: process.env.GITHUB_TOKEN || '' }) : null;
   const { server, refresh } = createServer({ db, apps, days, deskUrl: process.env.DESK_APP_URL || '' });
   const every = Math.max(30, Number(process.env.REFRESH_SECONDS) || 120) * 1000;
   // A mistake in content/ stops the start, so Render keeps the previous deploy live

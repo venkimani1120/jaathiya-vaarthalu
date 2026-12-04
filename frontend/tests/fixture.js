@@ -36,7 +36,7 @@ function apiData() {
     images: ['images/win.jpg', 'images/ad.jpg', 'images/old-ad.jpg'],
     downloads: [
       { id: 901, app: 'admin', platform: 'android', kind: 'apk', name: 'jv-admin-android.apk', size: 34100000, date: '2026-11-27T06:44:35Z', url: 'https://github.com/o/r/releases/download/admin-android-20261127-1-1/jv-admin-android.apk', page: 'https://github.com/o/r/releases/tag/admin-android-20261127-1-1' },
-      { id: 902, app: 'studio', platform: 'ios', kind: 'simulator', name: 'jv-studio-ios-simulator.zip', size: 60000000, date: '2026-11-27T05:00:00Z', url: 'https://github.com/o/r/releases/download/studio-ios-simulator-20261127-2-1/jv-studio-ios-simulator.zip', page: 'https://github.com/o/r/releases/tag/studio-ios-simulator-20261127-2-1' },
+      { id: 902, app: 'studio', platform: 'ios', kind: 'simulator', name: 'jv-studio-ios-simulator.zip', size: null, date: '2026-11-27T05:00:00Z', url: 'https://github.com/o/r/releases/download/studio-ios-simulator-20261127-2-1/jv-studio-ios-simulator.zip', page: 'https://github.com/o/r/releases/tag/studio-ios-simulator-20261127-2-1' },
       { id: 903, app: 'reporter', platform: 'android', kind: 'apk', name: 'jv-reporter-android.apk', size: 33500000, date: '2026-11-19T16:38:11Z', url: 'https://github.com/o/r/releases/download/reporter-android-20261119-3-1/jv-reporter-android.apk', page: 'https://github.com/o/r/releases/tag/reporter-android-20261119-3-1' },
     ],
   };

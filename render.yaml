@@ -32,6 +32,10 @@ services:
       # Downloads page: the repo whose GitHub Actions release the mobile apps (each main-branch build is a release)
       - key: APPS_REPO
         value: venkimani1120/jaathiya-vaartalu-studio-app
+      # Optional: a fine-grained GitHub token (public repositories, read-only). Without it GitHub's API is often rate
+      # limited on Render's shared addresses, and the page falls back to the releases feed (latest 10, no sizes).
+      - key: GITHUB_TOKEN
+        sync: false
 
   - type: web
     name: jaathiya-vaarthalu-web

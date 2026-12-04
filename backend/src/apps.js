@@ -1,7 +1,12 @@
 // The newsroom apps' builds for the website's Downloads page: the GitHub Releases of the apps repo (APPS_REPO). Its
 // mobile workflows publish every successful main-branch build as a release (.github/scripts/release.sh there), with
 // one file named jv-<app>-<platform>.<ext>. Release files download without a GitHub account, so the page links them
-// directly. Plain fetch calls to the public GitHub API (no token needed), so mongodb stays the only dependency.
+// directly. Plain fetch calls, so mongodb stays the only dependency.
+//
+// GitHub's API allows 60 requests an hour per IP address without a token, and Render's free services share their
+// outgoing addresses, so the API often answers 403 there. Then (or when the API fails otherwise) the list comes from
+// the public releases feed (github.com/<repo>/releases.atom), which isn't rate limited: the latest 10 releases,
+// without file sizes. A GITHUB_TOKEN (fine-grained, public repositories read-only) gives 5,000 requests an hour.
 
 const API = 'https://api.github.com';
 
@@ -14,12 +19,41 @@ function kindOf(name) {
   return { app, platform: p === 'android' ? 'android' : 'ios', kind: p === 'android' ? 'apk' : p === 'ios-simulator' ? 'simulator' : 'device' };
 }
 
-// repo: "owner/name"
-function createApps({ repo, pages = 3, timeoutMs = 30000, fetchImpl = fetch }) {
-  const headers = { accept: 'application/vnd.github+json', 'user-agent': 'jaathiya-vaarthalu-api', 'x-github-api-version': '2022-11-28' };
+const EXT = { android: 'apk', 'ios-simulator': 'zip', ios: 'ipa' };
+// A release tag made by release.sh: <app>-<platform>-<YYYYMMDD>-<run>-<attempt>
+const TAG = /^(admin|reporter|studio)-(android|ios-simulator|ios)-\d{8}-\d+-\d+$/;
+const unxml = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
-  // The builds, newest first: { id, app, platform, kind, name, size, date, url (the file), page (the release) }
+// repo: "owner/name"; token: optional (see the top of this file)
+function createApps({ repo, token = '', pages = 3, timeoutMs = 30000, fetchImpl = fetch, log = console }) {
+  const headers = { accept: 'application/vnd.github+json', 'user-agent': 'jaathiya-vaarthalu-api', 'x-github-api-version': '2022-11-28', ...(token && { authorization: `Bearer ${token}` }) };
+
+  // The builds, newest first: { id, app, platform, kind, name, size, date, url (the file), page (the release) };
+  // size is null when they come from the feed
   async function list() {
+    try { return await fromApi(); } catch (e) {
+      log.error(`GitHub releases API: ${e.message}; using the releases feed`);
+      return fromFeed();
+    }
+  }
+
+  async function fromFeed() {
+    const r = await fetchImpl(`https://github.com/${repo}/releases.atom`, { headers: { accept: 'application/atom+xml', 'user-agent': headers['user-agent'] }, signal: AbortSignal.timeout(timeoutMs) });
+    if (!r.ok) throw new Error(`GitHub releases feed: HTTP ${r.status}`);
+    const out = [];
+    for (const [, entry] of (await r.text()).matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+      const tag = unxml(((/<id>[^<]*\/([^/<]+)<\/id>/.exec(entry)) || [])[1] || '');
+      const m = TAG.exec(tag);
+      const date = ((/<updated>([^<]+)<\/updated>/.exec(entry)) || [])[1];
+      if (!m || !date) continue;
+      const name = `jv-${m[1]}-${m[2]}.${EXT[m[2]]}`;
+      out.push({ id: tag, ...kindOf(name), name, size: null, date: new Date(date).toISOString(),
+        url: `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${name}`, page: `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}` });
+    }
+    return out.sort((a, b) => (a.date < b.date ? 1 : -1));
+  }
+
+  async function fromApi() {
     const out = [];
     for (let page = 1; page <= pages; page++) {
       const r = await fetchImpl(`${API}/repos/${repo}/releases?per_page=100&page=${page}`, { headers, signal: AbortSignal.timeout(timeoutMs) });

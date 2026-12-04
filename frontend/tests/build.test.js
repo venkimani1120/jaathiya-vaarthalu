@@ -82,6 +82,7 @@ const now = new Date('2026-10-10T06:00:00Z'); // 11:30 in India
     const dl = read('downloads/index.html');
     assert(home.includes('href="/jv/downloads/"') && dl.includes('aria-current="page">Downloads<') && dl.includes('noindex'));
     assert(dl.includes('<h3>Admin app</h3>') && dl.includes('<h3>Studio (E-paper) app</h3>') && dl.includes('iPhone Simulator build') && dl.includes('No build yet'));
+    assert(dl.includes('· 34.1\u00a0MB') && !dl.includes('null') && !dl.includes('NaN'), 'sizes, and none when unknown');
     const byDate = dl.slice(dl.indexOf('All builds by date'));
     assert(byDate.indexOf('<h3>27 November 2026</h3>') < byDate.indexOf('<h3>19 November 2026</h3>') && byDate.indexOf('<h3>19 November 2026</h3>') > 0, 'newest day first');
     assert(dl.includes('href="https://github.com/o/r/releases/download/admin-android-20261127-1-1/jv-admin-android.apk"') && !dl.includes('sign-in') && !dl.includes('actions/runs'), 'release files, downloadable without an account');
