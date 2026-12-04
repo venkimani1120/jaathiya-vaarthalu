@@ -320,19 +320,19 @@ ${enquiryForm(c, 'subscription', plans, 'plan', T.subEnqH)}` });
   const downloadsPage = (L) => {
     const { T, fmt, fmtDay } = ctx(L);
     const time = (d) => new Date(d).toLocaleTimeString(T.locale, { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
-    const size = (b) => T.dlSize((b / 1e6).toFixed(1));
+    const size = (b) => (b ? ` · ${esc(T.dlSize((b / 1e6).toFixed(1)))}` : ''); // unknown when the backend read GitHub's feed
     const appName = (a) => T.dlApp[a];
     const button = (b, cls) => `<a class="${cls}" href="${esc(b.url)}" rel="nofollow" download>${icon('download')}${T.download}</a>`;
     const apps = APP_ORDER.filter((a) => downloads.some((b) => b.app === a));
     const latest = (app, platform) => downloads.find((b) => b.app === app && b.platform === platform);
     const row = (app, platform) => {
       const b = latest(app, platform);
-      return `<div class="dl-row"><div><b>${T[platform]}</b><br>${b ? `<small>${esc(T.dlKind[b.kind])} · ${esc(fmt(new Date(b.date)))} · ${esc(size(b.size))}</small>` : `<small>${T.noBuild}</small>`}</div>${b ? button(b, 'btn small') : ''}</div>`;
+      return `<div class="dl-row"><div><b>${T[platform]}</b><br>${b ? `<small>${esc(T.dlKind[b.kind])} · ${esc(fmt(new Date(b.date)))}${size(b.size)}</small>` : `<small>${T.noBuild}</small>`}</div>${b ? button(b, 'btn small') : ''}</div>`;
     };
     const days = [...new Set(downloads.map((b) => istDay(new Date(b.date))))];
     const body = downloads.length ? `<section class="wrap pad"><h2>${T.dlLatest}</h2><div class="grid grid-3">${apps.map((a) => `<article class="card dl-card"><div class="card-body">
 <h3>${esc(appName(a))}</h3>${row(a, 'android')}${row(a, 'ios')}</div></article>`).join('')}</div></section>
-<section class="wrap pad"><h2>${T.dlByDate}</h2>${days.map((d) => `<h3>${esc(fmtDay(d))}</h3><ul class="dl-list">${downloads.filter((b) => istDay(new Date(b.date)) === d).map((b) => `<li><span><b>${esc(appName(b.app))}</b> · ${esc(T.dlKind[b.kind])}<br><small>${esc(time(b.date))} · ${esc(size(b.size))}</small></span>${button(b, 'btn ghost small')}</li>`).join('')}</ul>`).join('')}
+<section class="wrap pad"><h2>${T.dlByDate}</h2>${days.map((d) => `<h3>${esc(fmtDay(d))}</h3><ul class="dl-list">${downloads.filter((b) => istDay(new Date(b.date)) === d).map((b) => `<li><span><b>${esc(appName(b.app))}</b> · ${esc(T.dlKind[b.kind])}<br><small>${esc(time(b.date))}${size(b.size)}</small></span>${button(b, 'btn ghost small')}</li>`).join('')}</ul>`).join('')}
 <p class="note">${T.dlHowAndroid}<br>${T.dlHowIos}</p></section>` : `<section class="wrap pad"><p>${T.dlNone}</p></section>`;
     return page(L, { title: T.downloads, path: '/downloads/', noindex: true,
       body: `<div class="pagehead"><div class="wrap"><h1>${T.downloads}</h1><p>${T.dlIntro}</p></div></div>${body}` });
