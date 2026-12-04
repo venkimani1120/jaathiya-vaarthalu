@@ -13,9 +13,13 @@ On `main` the site is **two Node services on Render**:
 browser ──> frontend (pages, /images/ passed through) ──> backend /api/site, /api/news/<id>, /images/ ──> MongoDB + content/
 ```
 
-Each service reads the one behind it every 2 minutes, so an approved story is on the site within about 4 minutes. The static build (`npm run build`) still works: it renders the frontend's pages from a backend's API into `frontend/dist/`.
+Each service reads the one behind it every 2 minutes, so an approved story is on the site within about 4 minutes.
 
-**To add or change content, see [`backend/content/README.md`](backend/content/README.md).**
+Each service has its own README with its settings, code layout and details:
+
+- [`backend/README.md`](backend/README.md): the API, its environment variables and the news sources.
+- [`frontend/README.md`](frontend/README.md): the pages (including today's news, old news and the e-paper date filter), the code and the static build.
+- [`backend/content/README.md`](backend/content/README.md): **the staff guide for adding or changing content.**
 
 ## Run locally
 ```bash
@@ -24,9 +28,9 @@ cp backend/.env.example backend/.env       # put the read-only MONGODB_URI in it
 cp frontend/.env.example frontend/.env     # API_URL=http://localhost:4000
 npm run dev     # backend on http://localhost:4000, website on http://localhost:3000; both restart on every change
 npm test        # backend: content rules and the API (stand-in database); frontend: a sample static build and the web app (stand-in API)
-npm run build   # static build into frontend/dist/ from the API at API_URL (set SITE_URL for the real address)
+npm run build   # optional static build into frontend/dist/ from the API at API_URL (set SITE_URL for the real address)
 ```
-Each folder also has its own `npm start`, `npm run dev` and `npm test`; that is what Render runs.
+Each folder also has its own `npm start`, `npm run dev` and `npm test`; that is what Render runs (see the folder's README).
 Needs Node 22 or newer.
 
 ## Deploy on Render
