@@ -31,6 +31,7 @@ Needs Node 22 or newer. From the repo root, `npm run dev` starts this and the ba
 - **Article** (`/article/<slug>/`): stories older than `NEWS_DAYS` are looked up by their id, so old links keep working.
 - **E-paper** (`/epaper/`): the latest edition, a date filter and older editions. Each date is at `/epaper/<YYYY-MM-DD>/`. PDFs open from GitHub Releases, and desk editions in the desk app's reader.
 - **Search** (`/search/`): searches `search-index.json` (the newest 2,000 stories) in the browser. Needs JavaScript and at least 3 characters.
+- **Downloads** (`/downloads/`, in the top menu): the newsroom apps (Admin, Reporter, Studio) from the backend's `downloads` list (released `main` builds of the apps repo). Each app's latest Android and iPhone build at the top, then every build grouped by date, newest first. The buttons link the release files, which download without a GitHub account. iPhone Simulator builds run only in Xcode on a Mac. The page is `noindex`.
 - **Advertise and Subscribe:** sizes and plans come from the backend's `site.json`. The enquiry form opens WhatsApp to the paper's number with the visitor's answers typed in.
 - **Also:** `404.html` (English only), `sitemap.xml`, `news-sitemap.xml`, `rss.xml` and `robots.txt`, plus Open Graph tags and NewsArticle JSON-LD on every page.
 

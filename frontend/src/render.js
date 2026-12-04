@@ -28,6 +28,7 @@ const ICON = {
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  download: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
 };
 const icon = (n, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 const values = (l) => `<ul class="values">${l.map(([i, t, d]) => `<li>${icon(i, 'ic ic-lg')}<b>${t}</b><span>${d}</span></li>`).join('')}</ul>`;
@@ -37,8 +38,8 @@ const fileOf = (p) => decodeURIComponent(p).replace(/^\//, '') + (p.endsWith('/'
 
 // Every output file → a function that renders it. The server (src/server.js) calls only the page asked for;
 // renderSite() below renders them all for the static build. article() renders a story that is not in the list
-// (an older desk-app story the server looked up by its id).
-function createSite({ site, cats, articles, editions, ads, siteUrl, now = new Date() }) {
+// (an older desk-app story the server looked up by its id). downloads: the apps' released builds from the API.
+function createSite({ site, cats, articles, editions, ads, downloads = [], siteUrl, now = new Date() }) {
   // SITE_URL may include a sub-path (GitHub Pages project sites live at https://<user>.github.io/<repo>)
   const BASE = new URL(siteUrl.replace(/\/?$/, '/'));
   const BP = BASE.pathname.replace(/\/$/, ''); // '' or '/repo'
@@ -98,7 +99,7 @@ function createSite({ site, cats, articles, editions, ads, siteUrl, now = new Da
     // Marks the link for the current page (or, on an article, its section) for the active nav style
     const cur = (p) => (p === o.path || p === o.nav || (o.section && p === catPath(o.section)) ? ' aria-current="page"' : '');
     const catLinks = cats.map((c) => `<a href="${esc(u(catPath(c)))}"${cur(catPath(c))}>${esc(secName(c, 'name', L))}</a>`).join('');
-    const primary = [['/old-news/', T.oldNews], ['/epaper/', T.epaper], ['/advertise/', T.advertise], ['/subscribe/', T.subscribe]].map(([p, t]) => `<a href="${u(p)}"${cur(p)}>${t}</a>`).join('');
+    const primary = [['/old-news/', T.oldNews], ['/epaper/', T.epaper], ['/advertise/', T.advertise], ['/subscribe/', T.subscribe], ['/downloads/', T.downloads]].map(([p, t]) => `<a href="${u(p)}"${cur(p)}>${t}</a>`).join('');
     const toggle = `<a class="lang" href="${esc(url(T.switchTo, o.path))}" hreflang="${T.switchTo}" lang="${T.switchTo}" aria-label="${esc(T.switchAria)}">${icon('globe')}${T.switchLabel}</a>`;
     const search = (id) => `<form class="search" action="${u('/search/')}" role="search"><label class="sr" for="${id}">${T.search}</label><input id="${id}" name="q" type="search" minlength="3" placeholder="${T.searchPh}"><button aria-label="${T.search}">${icon('search')}</button></form>`;
     const alt = o.noindex ? '' : LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${esc(absUrl(l, o.path))}">`).join('') + `<link rel="alternate" hreflang="x-default" href="${esc(absUrl('en', o.path))}">`;
@@ -312,6 +313,31 @@ ${enquiryForm(c, 'advertise', sizes, 'size', T.adEnqH)}` });
 ${enquiryForm(c, 'subscription', plans, 'plan', T.subEnqH)}` });
   };
 
+  // Downloads: the newsroom apps' builds released from main by GitHub Actions (backend/src/apps.js), newest first. The
+  // latest Android and iPhone build of each app at the top, then every build grouped by its date (India time). The
+  // buttons link the release files, which download without a GitHub account.
+  const APP_ORDER = ['admin', 'reporter', 'studio'];
+  const downloadsPage = (L) => {
+    const { T, fmt, fmtDay } = ctx(L);
+    const time = (d) => new Date(d).toLocaleTimeString(T.locale, { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+    const size = (b) => T.dlSize((b / 1e6).toFixed(1));
+    const appName = (a) => T.dlApp[a];
+    const button = (b, cls) => `<a class="${cls}" href="${esc(b.url)}" rel="nofollow" download>${icon('download')}${T.download}</a>`;
+    const apps = APP_ORDER.filter((a) => downloads.some((b) => b.app === a));
+    const latest = (app, platform) => downloads.find((b) => b.app === app && b.platform === platform);
+    const row = (app, platform) => {
+      const b = latest(app, platform);
+      return `<div class="dl-row"><div><b>${T[platform]}</b><br>${b ? `<small>${esc(T.dlKind[b.kind])} · ${esc(fmt(new Date(b.date)))} · ${esc(size(b.size))}</small>` : `<small>${T.noBuild}</small>`}</div>${b ? button(b, 'btn small') : ''}</div>`;
+    };
+    const days = [...new Set(downloads.map((b) => istDay(new Date(b.date))))];
+    const body = downloads.length ? `<section class="wrap pad"><h2>${T.dlLatest}</h2><div class="grid grid-3">${apps.map((a) => `<article class="card dl-card"><div class="card-body">
+<h3>${esc(appName(a))}</h3>${row(a, 'android')}${row(a, 'ios')}</div></article>`).join('')}</div></section>
+<section class="wrap pad"><h2>${T.dlByDate}</h2>${days.map((d) => `<h3>${esc(fmtDay(d))}</h3><ul class="dl-list">${downloads.filter((b) => istDay(new Date(b.date)) === d).map((b) => `<li><span><b>${esc(appName(b.app))}</b> · ${esc(T.dlKind[b.kind])}<br><small>${esc(time(b.date))} · ${esc(size(b.size))}</small></span>${button(b, 'btn ghost small')}</li>`).join('')}</ul>`).join('')}
+<p class="note">${T.dlHowAndroid}<br>${T.dlHowIos}</p></section>` : `<section class="wrap pad"><p>${T.dlNone}</p></section>`;
+    return page(L, { title: T.downloads, path: '/downloads/', noindex: true,
+      body: `<div class="pagehead"><div class="wrap"><h1>${T.downloads}</h1><p>${T.dlIntro}</p></div></div>${body}` });
+  };
+
   // GitHub Pages serves 404.html for any missing address. It can't tell the language, so it is English.
   const notFound = () => {
     const { T, u } = ctx('en');
@@ -338,6 +364,7 @@ ${enquiryForm(c, 'subscription', plans, 'plan', T.subEnqH)}` });
     for (const d of newsDays) put(L, `/old-news/${d}/`, () => oldNewsDay(L, d));
     put(L, '/advertise/', () => advertise(L));
     put(L, '/subscribe/', () => subscribe(L));
+    put(L, '/downloads/', () => downloadsPage(L));
   }
   out.set('404.html', () => notFound());
 

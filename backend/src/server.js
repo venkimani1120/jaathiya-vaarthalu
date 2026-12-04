@@ -5,9 +5,11 @@
 // within that time without a redeploy.
 //
 // API (all GET; JSON is UTF-8 and gzipped when asked for):
-//   /api/site       { generatedAt, site, cats, articles, editions, ads, images }: everything the pages need.
+//   /api/site       { generatedAt, site, cats, articles, editions, ads, images, downloads }: everything the pages need.
 //                   articles: { slug, title, summary, body, image, section, author, date, updated, breaking }
-//                   (section = a cats slug or ''; dates ISO), newest first; images: files under content/images/
+//                   (section = a cats slug or ''; dates ISO), newest first; images: files under content/images/;
+//                   downloads: the apps' released builds (apps.js), newest first: { id, app, platform, kind, name,
+//                   size, date, url, page } (url = the file on GitHub Releases, downloadable without an account)
 //   /api/news/<id>  one desk story by its Mongo id, same shape as an articles item, for stories older than
 //                   NEWS_DAYS; 404 when missing, not approved or not yet due
 //   /images/<path>  the files in content/images/
@@ -20,6 +22,7 @@
 //   DESK_APP_URL     the desk app's address, for e-paper reader links (<app>/e/<link>)
 //   NEWS_DAYS        days of approved news in /api/site (default 90); older stories still open via /api/news/<id>
 //   REFRESH_SECONDS  how often the news source is read again (default 120)
+//   APPS_REPO        the GitHub repo whose Actions build and release the mobile apps ("owner/name"); none = no downloads
 // Without MONGODB_URI and NEWS_API_URL only content/ is served.
 const http = require('http');
 const fs = require('fs');
@@ -45,8 +48,9 @@ function listImages(dir, rel = '') {
 }
 
 // db: { fetchFromMongo({ days, base }), findNews(id) } from mongo.js (or remote.js wrapped alike); none = content/ only
-function createServer({ contentDir = path.join(ROOT, 'content'), db, days = 90, deskUrl = '', log = console } = {}) {
-  let cats = [], body, gz, loadedFromDb = !db, remote;
+// apps: { list() } from apps.js; none = no downloads
+function createServer({ contentDir = path.join(ROOT, 'content'), db, apps, days = 90, deskUrl = '', appsEveryMs = 600000, log = console } = {}) {
+  let cats = [], body, gz, loadedFromDb = !db, remote, downloads = [], appsAt = 0;
 
   // Reads content/ and the news source and swaps in the new data. If the news source fails, the last news is kept.
   // A content/ mistake throws (and stops the start).
@@ -54,10 +58,14 @@ function createServer({ contentDir = path.join(ROOT, 'content'), db, days = 90, 
     if (db) {
       try { remote = await db.fetchFromMongo({ days, base: deskUrl }); loadedFromDb = true; } catch (e) { log.error(`News read failed, keeping the last news: ${e.message}`); }
     }
+    // The app releases change rarely and GitHub allows 60 requests an hour without a token: read them every 10 minutes
+    if (apps && Date.now() - appsAt >= appsEveryMs) {
+      try { downloads = await apps.list(); appsAt = Date.now(); } catch (e) { log.error(`App releases read failed, keeping the last list: ${e.message}`); }
+    }
     const now = new Date();
     const data = load(contentDir, now, remote);
     cats = data.cats;
-    body = Buffer.from(JSON.stringify({ generatedAt: now, ...data, articles: data.articles.map(toJson), images: listImages(path.join(contentDir, 'images')) }));
+    body = Buffer.from(JSON.stringify({ generatedAt: now, ...data, articles: data.articles.map(toJson), images: listImages(path.join(contentDir, 'images')), downloads }));
     gz = zlib.gzipSync(body);
     return data;
   }
@@ -113,7 +121,8 @@ if (require.main === module) {
     const { fetchRemote } = require('./remote');
     db = { fetchFromMongo: () => fetchRemote(process.env.NEWS_API_URL, { days }), findNews: async () => null };
   }
-  const { server, refresh } = createServer({ db, days, deskUrl: process.env.DESK_APP_URL || '' });
+  const apps = process.env.APPS_REPO ? require('./apps').createApps({ repo: process.env.APPS_REPO }) : null;
+  const { server, refresh } = createServer({ db, apps, days, deskUrl: process.env.DESK_APP_URL || '' });
   const every = Math.max(30, Number(process.env.REFRESH_SECONDS) || 120) * 1000;
   // A mistake in content/ stops the start, so Render keeps the previous deploy live
   refresh().then((data) => {
