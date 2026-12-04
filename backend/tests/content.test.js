@@ -11,7 +11,8 @@ const content = path.join(tmp, 'content');
 const now = new Date('2026-10-10T06:00:00Z'); // 11:30 in India
 const json = (f, v) => { fs.mkdirSync(path.dirname(path.join(content, f)), { recursive: true }); fs.writeFileSync(path.join(content, f), JSON.stringify(v)); };
 
-fs.cpSync(path.join(ROOT, 'content', 'site.json'), path.join(content, 'site.json'));
+const { presenter, ...realSite } = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'site.json'), 'utf8')); // the presenter is tested below
+json('site.json', realSite);
 json('categories.json', [{ slug: 'sports', name_en: 'Sports', name_te: 'క్రీడలు' }, { slug: 'health', name_en: 'Health' }]);
 json('articles/భారత్-ఘన-విజయం.json', { title: 'భారత్ ఘన విజయం', summary: 'సారాంశం', body: '<p>మొదటి పేరా</p>', section: 'sports', author: 'రాజేష్', published_at: '2026-10-10 09:00', breaking: true, image: 'images/win.jpg' });
 json('articles/draft-story.json', { title: 'డ్రాఫ్ట్ వార్త', body: '<p>y</p>', section: 'sports', published_at: '2026-10-09 09:00', draft: true });
@@ -34,6 +35,16 @@ json('articles/bad.json', { title: 'x', body: 'y', section: 'nope', published_at
 assert.throws(() => load(content, now), (e) => /section "nope" is not in categories.json/.test(e.message) && /"published_at" must look like/.test(e.message)
   && /"images\/missing.jpg" not found/.test(e.message));
 fs.rmSync(path.join(content, 'articles', 'bad.json'));
+
+// The bulletin presenter: photos must exist; closed and open are needed
+const site = JSON.parse(fs.readFileSync(path.join(content, 'site.json'), 'utf8'));
+fs.mkdirSync(path.join(content, 'images', 'presenter'));
+for (const f of ['closed.jpg', 'open.jpg']) fs.writeFileSync(path.join(content, 'images', 'presenter', f), 'x');
+json('site.json', { ...site, presenter: { name_te: 'రాజేష్', closed: 'images/presenter/closed.jpg', open: 'images/presenter/open.jpg' } });
+assert.strictEqual(load(content, now).site.presenter.open, 'images/presenter/open.jpg');
+json('site.json', { ...site, presenter: { closed: 'images/presenter/closed.jpg', half: 'images/presenter/half.jpg' } });
+assert.throws(() => load(content, now), (e) => /needs "name_en" or "name_te"/.test(e.message) && /"presenter.open" \(a photo\) is required/.test(e.message) && /"images\/presenter\/half.jpg" not found/.test(e.message));
+json('site.json', site);
 
 // News desk app: approved news and published e-papers are added to the content/ ones
 const ID = 'a'.repeat(24), CLD = 'https://res.cloudinary.com/demo/image/upload/v1/jaathiya/news/';

@@ -80,3 +80,35 @@ Each section has a `slug` (its web address: lowercase letters, numbers and dashe
 ## Paper details: `site.json`
 
 This file holds the newspaper's name, tagline, editor, RNI number, address, phone and `whatsapp` number, where advertising and subscription enquiries are sent. It also holds the ad sizes and subscription plans with their prices. A `price` of `null` shows "Contact us for the price".
+
+### The news bulletin presenter: `presenter` in `site.json`
+
+The News Bulletin player can show a staff member as its AI news reader. A studio picture of them at the news desk (the paper's header and logo behind them) fills the player, and while the AI voice reads the news, the website switches between pictures with the mouth closed, half open and open, so they seem to speak. It's labelled **AI news reader / AI న్యూస్ రీడర్**, because the voice and the movement are made by the computer. Without a presenter the player shows the logo.
+
+**Get written consent first.** The person must agree in writing to their face being used this way, and can withdraw. To remove the presenter, delete the `presenter` block.
+
+**Make the pictures.** Every picture is the same studio scene, 1280 × 720 pixels (16:9), and only the mouth changes:
+
+| Picture | Mouth | Eyes | Needed |
+|---|---|---|---|
+| `closed.jpg` | closed | open | yes |
+| `half.jpg` | half open, as in the middle of a word | open | recommended |
+| `open.jpg` | open, as when saying "ఆ" | open | yes |
+| `blink.jpg` | closed | shut | optional (for blinking) |
+
+Keep the person in the left half and the top-right corner plain: the player puts its labels there, and on wider screens the headline covers the bottom quarter. Photos taken on a stand with the same light, or one photo with the mouth changed in an editor, both work.
+
+**Add them.** Put the pictures in `images/presenter/` and add this to `site.json`, at the same level as `"phone"`:
+
+```json
+"presenter": {
+  "name_te": "రాజేష్",
+  "name_en": "Rajesh",
+  "closed": "images/presenter/closed.jpg",
+  "half": "images/presenter/half.jpg",
+  "open": "images/presenter/open.jpg",
+  "blink": "images/presenter/blink.jpg"
+}
+```
+
+Leave out `half` or `blink` if you don't have them. A missing picture or name stops the deploy with a message saying which.
