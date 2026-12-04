@@ -27,7 +27,7 @@ const now = new Date('2026-10-10T06:00:00Z'); // 11:30 in India
     assert(homeTe.includes('<html lang="te">') && homeTe.includes('>క్రీడలు<') && !homeTe.includes('>Sports<') && homeTe.includes('href="/jv/"'));
 
     // Every local link and asset carries the sub-path
-    for (const f of ['index.html', 'te/index.html', 'advertise/index.html', 'epaper/index.html', 'search/index.html', '404.html']) {
+    for (const f of ['index.html', 'te/index.html', 'advertise/index.html', 'epaper/index.html', 'downloads/index.html', 'search/index.html', '404.html']) {
       const bad = [...read(f).matchAll(/(?:href|src|action)="(\/[^"]*)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('/jv/'));
       assert.deepStrictEqual(bad, [], `${f}: links without the /jv base path`);
     }
@@ -61,6 +61,15 @@ const now = new Date('2026-10-10T06:00:00Z'); // 11:30 in India
     const ep = read('epaper/index.html');
     assert(ep.indexOf('epaper-2026-10-10') < ep.indexOf('epaper-2026-10-09') && ep.includes('class="archive"'));
     assert(ep.includes('href="https://desk.example/e/gnt-1010"') && ep.includes('Guntur') && ep.includes('Read the e-paper'));
+
+    // Downloads: in the menu; each app's latest Android and iPhone build, then every build by date, newest first.
+    const dl = read('downloads/index.html');
+    assert(home.includes('href="/jv/downloads/"') && dl.includes('aria-current="page">Downloads<') && dl.includes('noindex'));
+    assert(dl.includes('<h3>Admin app</h3>') && dl.includes('<h3>Studio (E-paper) app</h3>') && dl.includes('iPhone Simulator build') && dl.includes('No build yet'));
+    const byDate = dl.slice(dl.indexOf('All builds by date'));
+    assert(byDate.indexOf('<h3>27 November 2026</h3>') < byDate.indexOf('<h3>19 November 2026</h3>') && byDate.indexOf('<h3>19 November 2026</h3>') > 0, 'newest day first');
+    assert(dl.includes('href="https://github.com/o/r/releases/download/admin-android-20261127-1-1/jv-admin-android.apk"') && !dl.includes('sign-in') && !dl.includes('actions/runs'), 'release files, downloadable without an account');
+    assert(read('te/downloads/index.html').includes('అడ్మిన్ యాప్') && read('te/downloads/index.html').includes('తేదీ వారీగా అన్ని బిల్డ్‌లు'));
 
     // Feeds
     const sm = read('sitemap.xml');

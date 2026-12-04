@@ -29,6 +29,9 @@ services:
         value: "90"
       - key: REFRESH_SECONDS
         value: "120"
+      # Downloads page: the repo whose GitHub Actions release the mobile apps (each main-branch build is a release)
+      - key: APPS_REPO
+        value: venkimani1120/jaathiya-vaartalu-studio-app
 
   - type: web
     name: jaathiya-vaarthalu-web

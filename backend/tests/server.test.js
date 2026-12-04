@@ -28,7 +28,11 @@ fs.mkdirSync(path.join(contentDir, 'images', '2026'), { recursive: true });
 fs.writeFileSync(path.join(contentDir, 'images', '2026', 'a.jpg'), 'jpeg');
 
 (async () => {
-  const { server, refresh } = createServer({ contentDir, db, deskUrl: 'https://desk.example/', log: { error() {} } });
+  // A stand-in for apps.js: one released build
+  const BUILD = { id: 77, app: 'admin', platform: 'android', kind: 'apk', name: 'jv-admin-android.apk', size: 1000, date: '2026-11-27T06:44:35Z',
+    url: 'https://github.com/o/r/releases/download/t/jv-admin-android.apk', page: 'https://github.com/o/r/releases/tag/t' };
+  const apps = { lists: 0, async list() { this.lists++; return [BUILD]; } };
+  const { server, refresh } = createServer({ contentDir, db, apps, deskUrl: 'https://desk.example/', log: { error() {} } });
   await refresh();
   await new Promise((r) => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -43,6 +47,7 @@ fs.writeFileSync(path.join(contentDir, 'images', '2026', 'a.jpg'), 'jpeg');
     assert(d.site.name_en && d.cats.length && Array.isArray(d.ads) && d.generatedAt);
     assert.deepStrictEqual(d.editions.find((e) => e.link), { date: '2026-10-01', link: 'https://desk.example/e/g1', name: 'Guntur' });
     assert(d.images.includes('images/2026/a.jpg') && !d.images.some((f) => f.endsWith('.gitkeep')));
+    assert.deepStrictEqual(d.downloads, [BUILD], 'the released app builds');
 
     const old = JSON.parse((await get(`/api/news/${OLD}`)).t);
     assert(old.title === 'పాత వార్త' && old.summary === 'ముఖ్యాంశం' && old.section === 'state', 'stories older than NEWS_DAYS open by their id');
@@ -66,6 +71,7 @@ fs.writeFileSync(path.join(contentDir, 'images', '2026', 'a.jpg'), 'jpeg');
     assert(!(await get('/api/site')).t.includes('కొత్తగా ఆమోదించిన'));
     await refresh();
     assert((await get('/api/site')).t.includes('కొత్తగా ఆమోదించిన'));
+    assert.strictEqual(apps.lists, 1, 'the builds are read at most every 10 minutes');
     const fetchOk = db.fetchFromMongo;
     db.fetchFromMongo = async () => { throw new Error('down'); };
     await refresh();

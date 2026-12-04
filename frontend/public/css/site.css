@@ -164,6 +164,12 @@ button:active,.btn:active{transform:none;filter:brightness(.95)}
 .pager{display:flex;justify-content:space-between;margin:1.6rem 0 0}
 .archive{list-style:none;padding:0;margin:.6rem 0 0;display:grid;gap:.2rem;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))}
 .archive a{display:block;padding:.55rem 0;border-bottom:1px solid var(--line)}
+/* downloads: each app's latest Android and iPhone build, then every build by date */
+.btn.small{min-height:44px;padding:.3rem .9rem;font-size:var(--t-sm);white-space:nowrap}
+.dl-row{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;padding:.7rem 0;border-top:1px solid var(--line)}
+.dl-row small,.dl-list small{color:var(--muted)}
+.dl-list{list-style:none;padding:0;margin:.4rem 0 1.2rem;max-width:760px}
+.dl-list li{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
 .wa-form button{display:inline-flex;align-items:center;gap:.4rem}
 .paper-card img{aspect-ratio:auto}
 
