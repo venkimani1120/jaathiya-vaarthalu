@@ -5,8 +5,9 @@
 //
 // GitHub's API allows 60 requests an hour per IP address without a token, and Render's free services share their
 // outgoing addresses, so the API often answers 403 there. Then (or when the API fails otherwise) the list comes from
-// the public releases feed (github.com/<repo>/releases.atom), which isn't rate limited: the latest 10 releases,
-// without file sizes. A GITHUB_TOKEN (fine-grained, public repositories read-only) gives 5,000 requests an hour.
+// the public releases feed (github.com/<repo>/releases.atom), which isn't rate limited: the latest 10 releases. The
+// feed has no file sizes, so each file is asked for its size (a HEAD request to the release file, which isn't
+// rate limited either). A GITHUB_TOKEN (fine-grained, public repositories read-only) gives 5,000 API requests an hour.
 
 const API = 'https://api.github.com';
 
@@ -29,7 +30,7 @@ function createApps({ repo, token = '', pages = 3, timeoutMs = 30000, fetchImpl 
   const headers = { accept: 'application/vnd.github+json', 'user-agent': 'jaathiya-vaarthalu-api', 'x-github-api-version': '2022-11-28', ...(token && { authorization: `Bearer ${token}` }) };
 
   // The builds, newest first: { id, app, platform, kind, name, size, date, url (the file), page (the release) };
-  // size is null when they come from the feed
+  // size is null if it can't be found
   async function list() {
     try { return await fromApi(); } catch (e) {
       log.error(`GitHub releases API: ${e.message}; using the releases feed`);
@@ -50,7 +51,17 @@ function createApps({ repo, token = '', pages = 3, timeoutMs = 30000, fetchImpl 
       out.push({ id: tag, ...kindOf(name), name, size: null, date: new Date(date).toISOString(),
         url: `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${name}`, page: `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}` });
     }
+    await Promise.all(out.map(async (b) => { b.size = await sizeOf(b.url); }));
     return out.sort((a, b) => (a.date < b.date ? 1 : -1));
+  }
+
+  // A release file's size: GitHub redirects the download to its file host, which answers a HEAD with the length
+  async function sizeOf(url) {
+    try {
+      const r = await fetchImpl(url, { method: 'HEAD', redirect: 'follow', headers: { 'user-agent': headers['user-agent'] }, signal: AbortSignal.timeout(timeoutMs) });
+      const n = Number(r.ok && r.headers.get('content-length'));
+      return n > 0 ? n : null;
+    } catch { return null; }
   }
 
   async function fromApi() {

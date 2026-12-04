@@ -42,6 +42,8 @@ function connect(apiUrl) {
       return a && toArticle(a, cats);
     },
     // A file from the backend's content/images/ (rel = "images/…"): the fetch Response
+    // Any backend API address (/api/…, with its query), for the website's pass-through: the fetch Response
+    raw: (pathAndQuery) => fetch(api + pathAndQuery, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) }),
     image: (rel) => fetch(`${api}/${rel.split('/').map(encodeURIComponent).join('/')}`, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
   };
 }
