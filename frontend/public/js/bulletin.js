@@ -1,7 +1,7 @@
-// News bulletin player (bulletinPage() in src/render.js). Plays the day's stories one after another: each slide shows
-// the story's photo and headline, and the caption under the player is what the reader says. A slide with data-audio
-// plays that file and moves on when it ends; a slide without audio moves on after the caption's reading time.
-// Without this script the slides are a swipeable strip and the playlist links to the stories.
+// News bulletin player (bulletinPage() in src/render.js). Plays the day's stories one after another: the screen shows the
+// AI news reader, each slide is a story's headline strip, and the caption under the player is what the reader says. A
+// slide with data-audio plays that file and moves on when it ends; a slide without audio moves on after the caption's
+// reading time. Without this script the headline strips can be swiped.
 document.querySelectorAll('.bulletin').forEach((root) => {
   const track = root.querySelector('.bl-track');
   const slides = [...track.children];
@@ -16,16 +16,15 @@ document.querySelectorAll('.bulletin').forEach((root) => {
   const speedBtn = ctl.querySelector('.bl-speed');
   const ccBtn = ctl.querySelector('.bl-cc');
   const say = root.querySelector('.bl-say');
-  const nextUp = root.querySelector('.bl-next-up');
-  const links = [...root.querySelectorAll('.playlist a[data-i]')];
   const bug = root.querySelector('.bl-bug').textContent;
+  const art = root.querySelector('.f-closed, .bl-stage img'); // the lock screen's picture
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SPEEDS = [1, 1.25, 1.5];
   const PLAY = playBtn.innerHTML;
   const PAUSE = '<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
   const audio = new Audio();
   audio.preload = 'none';
-  const anchor = presenter(root.querySelector('.bl-anchor'), still);
+  const anchor = presenter(root.querySelector('.bl-anchor'));
   let loading = false; // the current story's audio is being fetched for the presenter
   // Phones only start audio from a tap. When the file arrives after the tap, playing a moment of silence during the tap
   // unlocks the player for it.
@@ -65,10 +64,6 @@ document.querySelectorAll('.bulletin').forEach((root) => {
     track.scrollTo({ left: i * track.clientWidth, behavior: still ? 'auto' : 'smooth' });
     say.textContent = s.dataset.say;
     count.textContent = count.dataset.of.replace('%i', i + 1).replace('%n', n);
-    links.forEach((a, k2) => a.setAttribute('aria-current', String(k2 === i)));
-    const nx = slides[i + 1];
-    nextUp.hidden = !nx;
-    if (nx) nextUp.querySelector('span').textContent = nx.querySelector('h2').textContent;
     setProgress(0);
     audio.pause();
     anchor.talking(false);
@@ -89,8 +84,7 @@ document.querySelectorAll('.bulletin').forEach((root) => {
       if (slides[i + 1] && hasAudio(slides[i + 1])) anchor.load(slides[i + 1].dataset.audio); // ready before it's needed
     }
     if ('mediaSession' in navigator && window.MediaMetadata) {
-      const img = s.querySelector('img');
-      navigator.mediaSession.metadata = new MediaMetadata({ title: s.querySelector('h2').textContent, artist: bug, artwork: img ? [{ src: img.currentSrc || img.src }] : [] });
+      navigator.mediaSession.metadata = new MediaMetadata({ title: s.querySelector('h2').textContent, artist: bug, artwork: art ? [{ src: art.currentSrc || art.src }] : [] });
     }
   }
 
@@ -150,13 +144,6 @@ document.querySelectorAll('.bulletin').forEach((root) => {
     ccBtn.setAttribute('aria-pressed', String(captions));
     say.hidden = !captions;
   };
-  // The playlist jumps to a story in the player; each slide has its own "Read the full story" link
-  links.forEach((a) => a.addEventListener('click', (e) => {
-    e.preventDefault();
-    show(Number(a.dataset.i));
-    setPlaying(true);
-    root.querySelector('.player').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
-  }));
   // A swipe on the strip picks that story once the scrolling stops
   track.addEventListener('scroll', () => {
     clearTimeout(settle);
@@ -180,35 +167,58 @@ document.querySelectorAll('.bulletin').forEach((root) => {
   show(0);
 });
 
-// The bulletin's presenter: photos of one person (mouth closed / half / open, eyes shut) shown one at a time. The mouth
-// follows the voice: each story's audio is fetched once, its loudness measured every 40 ms (Web Audio decode), and the
-// player plays that same downloaded copy, so the sound never goes through Web Audio (which could silence it on phones)
-// and nothing is downloaded twice. If the file can't be fetched or decoded, it plays from its address and the mouth
-// follows a speaking rhythm instead. Blinks every few seconds; a slight sway unless reduced motion is asked for.
+// The bulletin's AI news reader: studio pictures of one person that differ only in the mouth (closed / half / open, and
+// eyes shut), stacked. Lip sync: each story's audio is fetched once and decoded, and the voice band (300-3000 Hz, where
+// the vowels that open the mouth are; hiss and breath are left out) is measured every 20 ms. While it plays, the mouth
+// opening is read at the exact playback position 60 times a second, smoothed (opens fast, closes a little slower) and
+// shown by fading the half- and open-mouth pictures in over the closed one, so in-between shapes show too. The player
+// plays the same downloaded copy, so the sound never goes through Web Audio (which could silence it on phones) and
+// nothing is downloaded twice. If the file can't be fetched or decoded, it plays from its address and the mouth follows
+// a speaking rhythm instead. Blinks every few seconds while the mouth is closed.
 // Without a presenter, load() just returns the address and the rest does nothing.
-function presenter(el, still) {
+function presenter(el) {
   if (!el) return { on: false, load: (url) => Promise.resolve(url), talking() {}, tick() {} };
-  const STEP = 0.04; // seconds per loudness value
-  const frames = new Set(el.dataset.frames.split(' '));
-  const face = el.querySelector('.an-face');
+  const STEP = 0.02; // seconds per measurement
+  const LEAD = 0.04; // look this far ahead, so the smoothing doesn't make the mouth late
+  const pic = (k) => el.querySelector(`.f-${k}`);
+  const half = pic('half'), open = pic('open'), blinkPic = pic('blink');
   const loaded = new Map(); // url → Promise<{ src, env }>
   const AC = window.AudioContext || window.webkitAudioContext;
-  let decoder = null, talking = false, shown = 'closed', since = 0, level = 0, fake = 0;
-  const show = (f, t) => { if (f !== shown) { shown = f; since = t; el.dataset.f = f; } };
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  let decoder = null, talking = false, level = 0, last = 0, fake = 0, fakeLevel = 0;
   const decode = (buf) => new Promise((ok, fail) => { decoder = decoder || new AC(); decoder.decodeAudioData(buf, ok, fail); });
 
-  // Loudness every STEP seconds, scaled so that loud speech is about 1
-  function envelope(audioBuf) {
-    const data = audioBuf.getChannelData(0), per = Math.max(1, Math.round(audioBuf.sampleRate * STEP));
+  // The voice band of the audio (a band-pass rendered offline); the whole signal if that isn't available
+  async function voiceBand(audioBuf) {
+    if (!OAC) return audioBuf.getChannelData(0);
+    try {
+      const off = new OAC(1, audioBuf.length, audioBuf.sampleRate);
+      const src = off.createBufferSource();
+      src.buffer = audioBuf;
+      const hp = off.createBiquadFilter(), lp = off.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 300;
+      lp.type = 'lowpass'; lp.frequency.value = 3000;
+      src.connect(hp); hp.connect(lp); lp.connect(off.destination);
+      src.start(0);
+      return (await off.startRendering()).getChannelData(0);
+    } catch { return audioBuf.getChannelData(0); }
+  }
+
+  // Mouth opening (0 shut … 1 wide) every STEP seconds: the voice band's loudness, with the quiet floor (pauses) as shut
+  // and the loud end of this story's speech as wide open
+  async function envelope(audioBuf) {
+    const data = await voiceBand(audioBuf), per = Math.max(1, Math.round(audioBuf.sampleRate * STEP));
     const env = new Float32Array(Math.ceil(data.length / per));
     for (let k = 0; k < env.length; k++) {
       let sum = 0;
       const end = Math.min(data.length, (k + 1) * per);
       for (let j = k * per; j < end; j++) sum += data[j] * data[j];
-      env[k] = Math.sqrt(sum / (end - k * per));
+      env[k] = Math.sqrt(sum / Math.max(1, end - k * per));
     }
-    const peak = [...env].sort((a, b) => a - b)[Math.floor(env.length * 0.95)] || 1;
-    return env.map((v) => Math.min(1.5, v / peak));
+    const sorted = Float32Array.from(env).sort();
+    const floor = sorted[Math.floor(sorted.length * 0.2)] * 1.5, peak = sorted[Math.floor(sorted.length * 0.95)];
+    const span = Math.max(1e-6, peak - floor);
+    return env.map((v) => Math.min(1, Math.max(0, (v - floor) / span)) ** 0.8);
   }
 
   function load(url) {
@@ -223,37 +233,47 @@ function presenter(el, still) {
     return Promise.race([loaded.get(url), new Promise((ok) => setTimeout(() => ok({ src: url, env: null }), 15000))]).then((x) => x.src);
   }
 
+  // 0 shows the closed mouth; up to 0.5 the half-open picture fades in, above that the open one
+  function draw(v) {
+    if (half) { half.style.opacity = Math.min(1, v * 2).toFixed(3); if (open) open.style.opacity = Math.max(0, v * 2 - 1).toFixed(3); }
+    else if (open) open.style.opacity = v.toFixed(3);
+  }
+
   function tick(t, url, time) {
     if (!talking) return;
-    let v;
+    const dt = Math.min(0.1, Math.max(0.001, (t - last) / 1000));
+    last = t;
+    let target;
     const env = loaded.has(url) && loaded.get(url).done;
-    if (env) v = env[Math.floor(time / STEP)] || 0;
-    else { // no measured loudness: syllables of about a tenth of a second with short gaps
-      if (t > fake) { fake = t + 80 + Math.random() * 90; level = Math.random() < 0.22 ? 0 : 0.3 + Math.random() * 0.7; }
-      v = level;
+    if (env) {
+      const x = (time + LEAD) / STEP, k = Math.floor(x), f = x - k;
+      target = (env[k] || 0) * (1 - f) + (env[k + 1] || 0) * f;
+    } else { // no measurement: syllables of about a tenth of a second with short gaps
+      if (t > fake) { fake = t + 80 + Math.random() * 90; fakeLevel = Math.random() < 0.22 ? 0 : 0.3 + Math.random() * 0.7; }
+      target = fakeLevel;
     }
-    // Hold each mouth shape at least 70 ms, so it doesn't flicker
-    if (t - since >= 70) show(v > 0.55 ? 'open' : v > 0.22 ? (frames.has('half') ? 'half' : 'open') : 'closed', t);
-    if (!still) face.style.transform = `translateY(${(Math.sin(t / 900) * 1.5).toFixed(2)}px) rotate(${(Math.sin(t / 1300) * 0.6 + v * 0.8).toFixed(2)}deg)`;
+    level += (target - level) * (1 - Math.exp(-dt / (target > level ? 0.025 : 0.06)));
+    draw(level);
   }
 
   function setTalking(v) {
     talking = v;
     el.classList.toggle('talking', v);
-    if (!v) { show('closed', performance.now()); face.style.transform = ''; }
+    last = performance.now();
+    if (!v) { level = 0; draw(0); }
   }
 
-  // Blink every 2.5 to 6 seconds, only while the mouth is closed (the eyes-shut photo has a closed mouth)
-  if (frames.has('blink')) {
+  // Blink every 2.5 to 6 seconds, only while the mouth is (nearly) closed (the eyes-shut picture has a closed mouth)
+  if (blinkPic) {
     const blink = () => {
-      if (shown === 'closed') { el.dataset.f = 'blink'; setTimeout(() => { if (el.dataset.f === 'blink') el.dataset.f = shown; }, 130); }
+      if (level < 0.05) { blinkPic.style.opacity = 1; setTimeout(() => { blinkPic.style.opacity = 0; }, 130); }
       setTimeout(blink, 2500 + Math.random() * 3500);
     };
     setTimeout(blink, 3000);
   }
   return {
     on: true,
-    // Keeps the measured loudness next to the promise, so tick() can read it without waiting
+    // Keeps the measurement next to the promise, so tick() can read it without waiting
     load: (url) => { const p = load(url); loaded.get(url).then((x) => { loaded.get(url).done = x.env; }); return p; },
     talking: setTalking, tick,
   };

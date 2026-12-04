@@ -2,11 +2,25 @@
 // The data comes from the backend API (src/api.js).
 // Every page is built in English (at /) and Telugu (under /te/); the toggle links to the same page in the other language.
 // Reading works without JS; /js/site.js drives the hero carousel and the WhatsApp enquiry form, /js/search.js runs search.
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { LANGS, STR, pick } = require('./i18n');
 
 const PAGE = 20;
 
 const isUrl = (p) => /^https?:\/\//.test(p);
+
+// A short fingerprint of a file in public/ (CSS, JS), added to its link as ?v=, so a changed file gets a new address and
+// browsers don't keep using their cached copy (they may keep these files for an hour). Read once per file.
+const PUBLIC = path.join(__dirname, '..', 'public');
+const versions = new Map();
+const version = (p) => {
+  if (!versions.has(p)) {
+    try { versions.set(p, crypto.createHash('sha1').update(fs.readFileSync(path.join(PUBLIC, p))).digest('hex').slice(0, 8)); } catch { versions.set(p, ''); }
+  }
+  return versions.get(p);
+};
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const plain = (html, n = 160) => Array.from(String(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, n).join('');
@@ -49,6 +63,7 @@ function createSite({ site, cats, articles, editions, ads, siteUrl, now = new Da
   const ORIGIN = BASE.origin;
   const asset = (p) => (isUrl(p) ? p : `${BP}/${p.replace(/^\//, '')}`);
   const absAsset = (p) => (isUrl(p) ? p : ORIGIN + asset(p));
+  const code = (p) => (version(p) ? `${asset(p)}?v=${version(p)}` : asset(p)); // CSS and JS, with their fingerprint
   const url = (L, p) => BP + (L === 'te' ? '/te' : '') + p;
   const absUrl = (L, p) => ORIGIN + url(L, p);
   const artPath = (a) => `/article/${encodeURIComponent(a.slug)}/`;
@@ -123,8 +138,8 @@ ${o.noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <meta property="og:image" content="${esc(absAsset(o.image || 'logo.png'))}"><meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="${esc(NAME)}" href="${asset('rss.xml')}">
 <link rel="icon" href="${asset('logo.png')}">
-<link rel="stylesheet" href="${asset('css/tokens.css')}"><link rel="stylesheet" href="${asset('css/site.css')}">
-<script src="${asset('js/site.js')}" defer></script>${(o.scripts || []).map((s) => `<script src="${asset(s)}" defer></script>`).join('')}
+<link rel="stylesheet" href="${code('css/tokens.css')}"><link rel="stylesheet" href="${code('css/site.css')}">
+<script src="${code('js/site.js')}" defer></script>${(o.scripts || []).map((s) => `<script src="${code(s)}" defer></script>`).join('')}
 ${o.ld ? jsonLd(o.ld) : ''}</head><body>
 <a class="skip" href="#app">${T.skip}</a>
 <div class="util"><div class="wrap"><span>${T.editorPub}: ${esc(pick(site, 'editor_publisher', L))}</span><span>RNI No. ${esc(site.rni_number)} · ${T.phone}: <a href="tel:${esc(site.phone)}">${esc(site.phone)}</a> ${toggle}</span></div></div>
@@ -251,34 +266,34 @@ ${edDays.length ? `<h2>${T.epFind}</h2>${dateForm('/epaper/', edDays)}` : ''}
 ${older.length ? `<h2>${T.epArchive}</h2><ul class="archive">${older.map((x) => `<li><a href="${esc(u(`/epaper/${x.date}/`))}">${esc(fmtDay(x.date))}${x.name ? ` · ${esc(x.name)}` : ''}</a></li>`).join('')}</ul>` : ''}
 </div>` });
   };
-  // The bulletin's presenter (site.json "presenter"): photos of one staff member in the same pose; bulletin.js shows the
-  // one that matches how loud the voice is (mouth closed / half / open) and now and then the eyes-shut one. Labelled as
-  // an AI presenter, because the voice and the movement are made by the computer.
+  // The bulletin's AI news reader (site.json "presenter"): studio pictures of one staff member at the news desk that differ
+  // only in the mouth; they fill the player, stacked, and bulletin.js fades the half- and open-mouth ones in and out with
+  // the voice (and now and then shows the eyes-shut one). Labelled as an AI news reader, because the voice and the movement are
+  // made by the computer. Without a presenter the player shows the paper's logo.
   const presenter = (L) => {
     const pr = site.presenter;
-    if (!pr || !pr.closed || !pr.open) return '';
+    if (!pr || !pr.closed || !pr.open) return `<div class="bl-stage"><img src="${asset('logo.png')}" alt="" width="160" height="80"></div>`;
     const T = STR[L];
     const frames = ['closed', 'half', 'open', 'blink'].filter((k) => pr[k]);
-    return `<figure class="bl-anchor" data-f="closed" data-frames="${frames.join(' ')}"><span class="an-face">${frames.map((k) => `<img class="f-${k}" src="${esc(asset(pr[k]))}" alt="" width="320" height="320">`).join('')}</span>
-<figcaption><b>${T.aiPresenter}</b> ${esc(pick(pr, 'name', L))}</figcaption></figure>`;
+    return `<figure class="bl-anchor" data-frames="${frames.join(' ')}"><span class="an-face">${frames.map((k) => `<img class="f-${k}" src="${esc(asset(pr[k]))}" alt="" width="1280" height="720">`).join('')}</span>
+<figcaption><b>${T.aiReader}</b> ${esc(pick(pr, 'name', L))}</figcaption></figure>`;
   };
 
-  // News bulletin: the day's stories in a video-style player (public/js/bulletin.js). Each story is a slide with its
-  // photo and headline; the caption under the player is what the reader says. Without JS the slides are a swipeable
-  // strip and the playlist links to the stories. A story with an `audio` URL is played by the player; until the voice
+  // News bulletin: the day's stories in a video-style player (public/js/bulletin.js). The screen is the AI news reader at
+  // the desk; each story is a headline strip over its lower edge (section, headline, link), and the caption under the
+  // player is what the reader says. No story photos and no list below: the page is the player and the date filter.
+  // Without JS the headline strips can be swiped. A story with an `audio` URL is played by the player; until the voice
   // reader exists, the player moves on after a reading time worked out from the caption.
   const bulletinPage = (L, d, path) => {
     const c = ctx(L), { T, u, fmtDay, dateForm, dayPager } = c;
     const items = bulletinOf(d), n = items.length, title = d === curDay && path === '/bulletin/' ? T.bulletin : T.bulletinOf(fmtDay(d));
     // The backend's script (what the voice reads, see backend/src/bulletin.js); before that, the summary or opening text
     const say = (a) => a.script || a.summary || plain(a.body, 280);
-    const thumb = (a, w, h, cls = '') => (a.image ? `<img class="${cls}" src="${esc(asset(a.image))}" alt="" loading="lazy" width="${w}" height="${h}">` : `<span class="ph ${cls}" aria-hidden="true">${icon('news', 'ic')}</span>`);
     const player = `<div class="player" role="region" aria-roledescription="${esc(T.blPlayer)}" aria-label="${esc(title)}">
-<div class="screen">
-<div class="bl-track" tabindex="0">${items.map((a, i) => { const cat = secName(a.cat, 'name', L); return `<figure class="bl-slide" id="bl-${i + 1}" data-say="${esc(say(a))}"${a.audio ? ` data-audio="${esc(a.audio)}"` : ''} aria-label="${esc(T.storyOf(i + 1, n))}">
-${a.image ? `<img src="${esc(asset(a.image))}" alt="" ${i ? 'loading="lazy" ' : ''}width="960" height="540">` : `<div class="ph" aria-hidden="true">${icon('news', 'ic ic-xl')}</div>`}
-<figcaption class="bl-cap">${cat ? `<span class="kicker">${esc(cat)}</span>` : ''}<h2>${esc(a.title)}</h2><a href="${esc(u(artPath(a)))}">${T.readFull}</a></figcaption></figure>`; }).join('')}</div>
-<span class="bl-bug">${esc(T.bulletin)} · ${esc(fmtDay(d))}</span>${presenter(L)}
+<div class="screen">${presenter(L)}
+<span class="bl-bug">${esc(T.bulletin)} · ${esc(fmtDay(d))}</span>
+<div class="bl-track" tabindex="0">${items.map((a, i) => { const cat = secName(a.cat, 'name', L); return `<div class="bl-slide" id="bl-${i + 1}" data-say="${esc(say(a))}"${a.audio ? ` data-audio="${esc(a.audio)}"` : ''} role="group" aria-label="${esc(T.storyOf(i + 1, n))}">
+${cat ? `<span class="kicker">${esc(cat)}</span>` : ''}<h2>${esc(a.title)}</h2><a href="${esc(u(artPath(a)))}">${T.readFull}</a></div>`; }).join('')}</div>
 <span class="bl-big-at"><button class="bl-big" hidden aria-label="${esc(T.playBulletin)}">${icon('play', 'ic ic-lg')}</button></span>
 </div>
 <div class="bl-ctl" hidden>
@@ -291,14 +306,11 @@ ${a.image ? `<img src="${esc(asset(a.image))}" alt="" ${i ? 'loading="lazy" ' : 
 <span class="bl-count" aria-live="polite" data-of="${esc(T.storyOf('%i', '%n'))}">${esc(T.storyOf(1, n))}</span>
 </div>
 <p class="bl-say" aria-live="polite" hidden></p>
-<p class="bl-next-up" hidden><b>${T.upNext}:</b> <span></span></p>
 </div>`;
-    const playlist = `<h2>${T.inThisBulletin}</h2><ol class="playlist">${items.map((a, i) => `<li><a href="${esc(u(artPath(a)))}" data-i="${i}"><span class="pl-n">${i + 1}</span>${thumb(a, 96, 54)}<span class="pl-t">${esc(a.title)}</span></a></li>`).join('')}</ol>`;
     return page(L, { title, path, nav: '/bulletin/', noindex: !n, scripts: n ? ['js/bulletin.js'] : [],
-      body: `<div class="pagehead"><div class="wrap"><h1>${esc(title)}</h1><p>${T.bulletinIntro}</p></div></div>
+      body: `<div class="pagehead"><div class="wrap"><h1>${esc(title)}</h1></div></div>
 <div class="wrap pad">${n ? `<div class="bulletin" data-replay="${esc(T.replay)}">${player}
-${items.some((a) => a.audio) ? '' : `<p class="note">${T.voiceSoon}</p>`}<noscript><p class="note">${T.bulletinNoJs}</p></noscript>
-${playlist}</div>` : `<p>${T.noBulletin}</p>`}
+${items.some((a) => a.audio) ? '' : `<p class="note">${T.voiceSoon}</p>`}<noscript><p class="note">${T.bulletinNoJs}</p></noscript></div>` : `<p>${T.noBulletin}</p>`}
 ${dayPager('/bulletin/', newsDays, d)}<h2>${T.pickDate}</h2>${dateForm('/bulletin/', newsDays, d)}</div>` });
   };
 

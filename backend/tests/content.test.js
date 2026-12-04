@@ -11,7 +11,8 @@ const content = path.join(tmp, 'content');
 const now = new Date('2026-10-10T06:00:00Z'); // 11:30 in India
 const json = (f, v) => { fs.mkdirSync(path.dirname(path.join(content, f)), { recursive: true }); fs.writeFileSync(path.join(content, f), JSON.stringify(v)); };
 
-fs.cpSync(path.join(ROOT, 'content', 'site.json'), path.join(content, 'site.json'));
+const { presenter, ...realSite } = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'site.json'), 'utf8')); // the presenter is tested below
+json('site.json', realSite);
 json('categories.json', [{ slug: 'sports', name_en: 'Sports', name_te: 'క్రీడలు' }, { slug: 'health', name_en: 'Health' }]);
 json('articles/భారత్-ఘన-విజయం.json', { title: 'భారత్ ఘన విజయం', summary: 'సారాంశం', body: '<p>మొదటి పేరా</p>', section: 'sports', author: 'రాజేష్', published_at: '2026-10-10 09:00', breaking: true, image: 'images/win.jpg' });
 json('articles/draft-story.json', { title: 'డ్రాఫ్ట్ వార్త', body: '<p>y</p>', section: 'sports', published_at: '2026-10-09 09:00', draft: true });

@@ -144,8 +144,9 @@ if (require.main === module) {
     const { azure, gemini, cloudinary } = require('./tts');
     let tts, voice;
     if (provider === 'gemini') {
+      // Only the story's own text by default: an instruction in front of it can be read out as part of the audio
       const o = { key: env.GEMINI_API_KEY, model: env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts', voice: env.GEMINI_TTS_VOICE || 'Kore',
-        style: env.GEMINI_TTS_STYLE || 'Read this Telugu news story aloud like a calm, clear Telugu TV news anchor, with a short pause between the headline and the story:' };
+        style: env.GEMINI_TTS_STYLE || '' };
       tts = gemini(o);
       voice = `gemini/${o.model}/${o.voice}/${o.style}`;
       voiceName = `Gemini ${o.model}, ${o.voice}`;

@@ -48,7 +48,7 @@ const { apiData, stubApi, ID, OLD } = require('./fixture');
     assert((await get('/bulletin/')).t.includes('class="bulletin"') && (await get('/te/bulletin/2026-08-01/')).t.includes('ఈ తేదీకి బులెటిన్ లేదు'));
     assert((await get('/js/bulletin.js')).s === 200);
     assert((await get('/old-news/2026-02-31/')).s === 404 && (await get('/old-news/?date=x')).s === 200);
-    assert((await get('/css/site.css')).s === 200 && (await get('/fonts/README.txt')).s === 404 && (await get('/../package.json')).s === 404);
+    assert((await get('/css/site.css')).s === 200 && (await get('/css/site.css?v=0123abcd')).s === 200 && (await get('/fonts/README.txt')).s === 404 && (await get('/../package.json')).s === 404);
     const img = await get('/images/win.jpg');
     assert(img.s === 200 && img.t === 'jpeg /images/win.jpg' && img.h.get('content-type') === 'image/jpeg', 'images come from the API');
     assert((await get('/images/missing.jpg')).s === 404 && (await get('/images/.env')).s === 404);
