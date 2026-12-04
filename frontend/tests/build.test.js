@@ -29,7 +29,7 @@ const now = new Date('2026-10-10T06:00:00Z'); // 11:30 in India
     assert(homeTe.includes('<html lang="te">') && homeTe.includes('>క్రీడలు<') && !homeTe.includes('>Sports<') && homeTe.includes('href="/jv/"'));
 
     // Every local link and asset carries the sub-path
-    for (const f of ['index.html', 'te/index.html', 'advertise/index.html', 'epaper/index.html', 'downloads/index.html', 'search/index.html', '404.html']) {
+    for (const f of ['index.html', 'te/index.html', 'advertise/index.html', 'epaper/index.html', 'epaper/2026-10-09/index.html', 'old-news/index.html', 'old-news/2026-09-05/index.html', 'downloads/index.html', 'search/index.html', '404.html']) {
       const bad = [...read(f).matchAll(/(?:href|src|action)="(\/[^"]*)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('/jv/'));
       assert.deepStrictEqual(bad, [], `${f}: links without the /jv base path`);
     }

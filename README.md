@@ -50,30 +50,7 @@ The steps below use the same MongoDB Atlas cluster as the desk app. The website 
 
 Every push to `main` redeploys the service whose folder changed: edits to `backend/content/` redeploy only the API (about 2 to 3 minutes). Render's free plan stops a service after 15 minutes without requests. The website's refreshes keep the API awake while the website is awake, but after a quiet spell the next visitor waits a minute or two while both start, and sees a "Starting" page meanwhile. For a public news site, use a paid instance type for both, which stays awake (and then `API_URL` can be the private address `http://jaathiya-vaarthalu-api:10000`).
 
-| Service | Variable | Meaning |
-|---|---|---|
-| API | `MONGODB_URI` | The desk app's database, with a read-only user. Required on Render. |
-| API | `NEWS_API_URL` | The desk app's public API, used instead when there is no `MONGODB_URI`. |
-| API | `DESK_APP_URL` | The desk app's address. E-papers open in its reader at `/e/<link>`. |
-| API | `NEWS_DAYS` | Days of approved news in the lists, search and sitemaps (default 90). Older stories still open by their link. |
-| API | `APPS_REPO` | The GitHub repo whose Actions build and release the mobile apps (`owner/name`), for the Downloads page. Its releases are read every 10 minutes (public API, no token). |
-| both | `REFRESH_SECONDS` | How often the database (API) or the API (website) is read again (default 120, at least 30). |
-| website | `API_URL` | The API service's address. Required. |
-| website | `SITE_URL` | The public address. Default: Render's `onrender.com` address. |
-
-### The API
-All `GET`, JSON, described at the top of `backend/src/server.js`: `/api/site` (everything the pages need: paper details, sections, stories, editions, ads, image list), `/api/news/<id>` (one desk story older than `NEWS_DAYS`), `/images/<path>` (files in `backend/content/images/`) and `/healthz`. It only serves published data, so it can be public.
-
-## Static build (optional)
-`npm run build` still renders every page from a running backend's API into `frontend/dist/` (set `API_URL`, and `SITE_URL` for the address it will be served from). Nothing publishes it automatically: the site is served by the two Render services.
-
-## What is included
-- **Pages:** home (hero carousel, latest news, one block per section), article, section (20 stories per page), search, e-paper, advertise, subscribe, downloads and a 404 page. The build also writes `sitemap.xml`, `news-sitemap.xml`, `rss.xml`, `robots.txt`, Open Graph tags and NewsArticle JSON-LD.
-- **Language:** every page is built twice: English at `/` and Telugu under `/te/`. The header toggle opens the same page in the other language, and each page links to its other-language version for Google (`hreflang`). Article text is shown as written. Section names follow the language, and if a section has no Telugu name its English name is used.
-- **Search:** the build writes `search-index.json` (the newest 2,000 stories), and `frontend/public/js/search.js` searches it in the browser. Search needs JavaScript and at least 3 characters.
-- **Downloads** (`/downloads/`, in the top menu): the newsroom apps (Admin, Reporter, Studio). In `APPS_REPO`, every successful `main` build is published as a GitHub Release with one file, `jv-<app>-android.apk`, `jv-<app>-ios-simulator.zip` or `jv-<app>-ios.ipa` (its `.github/scripts/release.sh`). The page lists those releases: each app's latest Android and iPhone build at the top, then every build grouped by date, newest first. The buttons link the release files, which anyone can download without a GitHub account. iPhone Simulator builds run only in Xcode on a Mac; installable iPhone builds come from the manual signed EAS run or TestFlight. The page is `noindex`.
-- **Advertise and Subscribe:** ad sizes and subscription plans come from `backend/content/site.json`. The enquiry form opens WhatsApp to the paper's `whatsapp` number with the visitor's answers already typed, so staff get enquiries on the phone. There is also a call button.
-- **E-paper:** PDFs live on GitHub Releases and `backend/content/epaper.json` links to them. The page shows the latest edition with older editions listed below.
+The environment variables for each service are listed in [`backend/README.md`](backend/README.md#environment) and [`frontend/README.md`](frontend/README.md#environment), and set in `render.yaml`.
 
 ## Before launch
 - Add the Telugu font files listed in `frontend/public/fonts/README.txt` (Inter for English is included).

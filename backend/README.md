@@ -26,6 +26,7 @@ Needs Node 22 or newer. From the repo root, `npm run dev` starts this and the we
 | `DESK_APP_URL` | The desk app's address. Desk e-papers link to its reader at `/e/<link>`. |
 | `NEWS_DAYS` | Days of approved news in `/api/site` (default 90). Older stories still open through `/api/news/<id>`. |
 | `REFRESH_SECONDS` | How often the news source is read again (default 120, at least 30). |
+| `APPS_REPO` | The GitHub repo whose Actions build and release the mobile apps (`owner/name`), for the website's Downloads page. Its releases are read every 10 minutes (public API, no token). Not set: no downloads. |
 
 With neither `MONGODB_URI` nor `NEWS_API_URL`, only `content/` is served.
 
@@ -34,7 +35,7 @@ All `GET`; JSON is UTF-8 and gzipped when asked for. It only serves published da
 
 | Path | Returns |
 |---|---|
-| `/api/site` | `{ generatedAt, site, cats, articles, editions, ads, images }`: everything the pages need. Each article is `{ slug, title, summary, body, image, section, author, date, updated, breaking }` (`section` is a `cats` slug or `''`, dates are ISO), newest first. `images` lists the files under `content/images/`. |
+| `/api/site` | `{ generatedAt, site, cats, articles, editions, ads, images }`: everything the pages need. Each article is `{ slug, title, summary, body, image, section, author, date, updated, breaking }` (`section` is a `cats` slug or `''`, dates are ISO), newest first. `images` lists the files under `content/images/`. `downloads` lists the apps' released builds, newest first: `{ id, app, platform, kind, name, size, date, url, page }` (`url` is the file on GitHub Releases). |
 | `/api/news/<id>` | One desk story by its 24-character Mongo id, same shape as an article, for stories older than `NEWS_DAYS`. 404 when it is missing, not approved or not yet due. |
 | `/images/<path>` | A file from `content/images/`. |
 | `/healthz` | `ok` once the news source has been read; 503 until then. |
@@ -43,6 +44,7 @@ All `GET`; JSON is UTF-8 and gzipped when asked for. It only serves published da
 - **`src/content.js`**: `load()` reads and checks everything in `content/` and throws one error listing every problem (bad JSON, missing fields, unknown section, missing file). A mistake stops the start, so Render keeps the previous deploy live. Drafts and stories with a future `published_at` are left out until their time. Each desk story becomes an article (slug = its Mongo id, plain-text body escaped into paragraphs, Cloudinary photos resized), and each desk e-paper an edition that links to the desk app's reader.
 - **`src/mongo.js`**: reads only the `news` (status `approved` or `published`), `epapers` (`published`, newest 60) and `users` (author names) collections.
 - **`src/remote.js`**: the same data from the desk app's public API, for when there is no `MONGODB_URI`.
+- **`src/apps.js`**: the Downloads page's builds. In `APPS_REPO`, every successful `main` build is published as a GitHub Release with one file, `jv-<admin|reporter|studio>-<android|ios-simulator|ios>.<apk|zip|ipa>` (its `.github/scripts/release.sh`). This reads those releases from the public GitHub API, skipping drafts, unfinished uploads and other files. Release files download without a GitHub account.
 - **`src/server.js`**: reads the news source on start and every `REFRESH_SECONDS`, then builds and gzips `/api/site` once per refresh. If the news source fails, the last news is kept.
 
 ## On Render
