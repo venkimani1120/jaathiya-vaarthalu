@@ -105,11 +105,24 @@ function createServer({ publicDir = path.join(ROOT, 'public'), siteUrl, api, log
     res.end(req.method === 'HEAD' ? undefined : body);
   }
 
+  async function passApi(req, res, pathAndQuery) {
+    let r;
+    try { r = await api.raw(pathAndQuery); } catch (e) {
+      log.error(`API ${pathAndQuery}: ${e.message}`);
+      return send(req, res, 502, entry(JSON.stringify({ error: 'the API is not answering' }), TYPES['.json']), 0);
+    }
+    const maxAge = Number((/max-age=(\d+)/.exec(r.headers.get('cache-control') || '') || [])[1]) || 0;
+    send(req, res, r.status, { body: Buffer.from(await r.arrayBuffer()), type: r.headers.get('content-type') || TYPES['.json'] }, maxAge);
+  }
+
   async function handle(req, res) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405, { Allow: 'GET, HEAD' }).end();
     let p;
     try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { p = '/'; }
     if (p === '/healthz') return res.writeHead(site ? 200 : 503, { 'Content-Type': 'text/plain' }).end(site ? 'ok' : 'waiting for the API');
+    // /api/… is the backend's API, passed through so it is on the website's own domain too (e.g. jaathiyavaartalu.in/api/site)
+    const raw = new URL(req.url, 'http://x');
+    if ((raw.pathname + '/').startsWith(`${BP}/api/`)) return passApi(req, res, raw.pathname.slice(BP.length) + raw.search);
     if (!site) return res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '30' }).end('Starting, please try again in a minute');
     if (BP && !(p + '/').startsWith(BP + '/')) return send(req, res, 404, page('404.html'), 60);
     p = p.slice(BP.length) || '/';

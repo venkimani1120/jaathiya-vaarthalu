@@ -41,7 +41,7 @@ A date with no news or edition shows a "nothing on this date" page that search e
 - **`src/api.js`**: reads `/api/site` and `/api/news/<id>` from the backend (3 tries, 2-minute timeout) and turns dates back into `Date`s.
 - **`src/render.js`**: every page as a template string. `createSite()` returns a map of output file → render function, for both languages. All links go through `url()` or `asset()`, because `SITE_URL` may contain a sub-path; never write a bare `href="/..."`.
 - **`src/i18n.js`**: all UI text, in English and Telugu. Add any new text in both. Article text is shown as written.
-- **`src/server.js`**: reads the API on start and every `REFRESH_SECONDS`, renders a page on its first request and keeps up to 2,000 until the next refresh. If the API fails, the last site is kept. `/healthz` and the pages answer 503 ("Starting") until the first read. `/images/*` is passed through to the backend so pages keep one address.
+- **`src/server.js`**: reads the API on start and every `REFRESH_SECONDS`, renders a page on its first request and keeps up to 2,000 until the next refresh. If the API fails, the last site is kept. `/healthz` and the pages answer 503 ("Starting") until the first read. `/images/*` and `/api/*` are passed through to the backend, so pages keep one address and the API is also on the website's domain (e.g. `https://jaathiyavaartalu.in/api/site`).
 - **`src/build.js`**: the optional static build (below).
 - **`public/js/site.js`**: the hero carousel, the date filter and the WhatsApp enquiry form. **`public/js/search.js`**: search. Plain browser JS, no framework or bundler.
 - **`public/css/tokens.css`**: colours, fonts and sizes ("royal light" palette). Keep it in step with `../design/tokens.css`.

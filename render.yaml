@@ -33,7 +33,7 @@ services:
       - key: APPS_REPO
         value: venkimani1120/jaathiya-vaartalu-studio-app
       # Optional: a fine-grained GitHub token (public repositories, read-only). Without it GitHub's API is often rate
-      # limited on Render's shared addresses, and the page falls back to the releases feed (latest 10, no sizes).
+      # limited on Render's shared addresses, and the page falls back to the releases feed (latest 10).
       - key: GITHUB_TOKEN
         sync: false
 
@@ -57,4 +57,6 @@ services:
         value: https://jaathiya-vaarthalu-api.onrender.com
       - key: REFRESH_SECONDS
         value: "120"
-      # Optional: set SITE_URL once a custom domain is added (default: the onrender.com address)
+      # The public address (the custom domain): canonical links, sitemaps and RSS use it
+      - key: SITE_URL
+        value: https://jaathiyavaartalu.in

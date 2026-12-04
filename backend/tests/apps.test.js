@@ -25,6 +25,8 @@ let apiDown = false;
 const fetchImpl = async (url, o) => {
   calls.push({ url, auth: o.headers.authorization });
   if (url.endsWith('/releases.atom')) return { ok: true, status: 200, text: async () => FEED };
+  // A release file: its size from a HEAD request (the Admin iPhone file has none)
+  if (o.method === 'HEAD') return { ok: true, status: 200, headers: new Map([['content-length', url.endsWith('.apk') ? '81804144' : '0']]) };
   if (apiDown) return { ok: false, status: 403 };
   return { ok: true, status: 200, json: async () => RELEASES };
 };
@@ -45,8 +47,8 @@ const fetchImpl = async (url, o) => {
   const errors = [];
   const f = await createApps({ repo: 'o/r', fetchImpl, log: { error: (m) => errors.push(m) } }).list();
   assert.deepStrictEqual(f.map((a) => a.id), ['admin-ios-20261129-3-1', 'studio-android-20261127-9-1'], 'app releases from the feed, newest first');
-  assert.deepStrictEqual(f[1], { id: 'studio-android-20261127-9-1', app: 'studio', platform: 'android', kind: 'apk', name: 'jv-studio-android.apk', size: null, date: '2026-11-27T11:36:36.000Z',
+  assert.deepStrictEqual(f[1], { id: 'studio-android-20261127-9-1', app: 'studio', platform: 'android', kind: 'apk', name: 'jv-studio-android.apk', size: 81804144, date: '2026-11-27T11:36:36.000Z',
     url: 'https://github.com/o/r/releases/download/studio-android-20261127-9-1/jv-studio-android.apk', page: 'https://github.com/o/r/releases/tag/studio-android-20261127-9-1' });
-  assert(f[0].name === 'jv-admin-ios.ipa' && f[0].kind === 'device' && /HTTP 403/.test(errors[0]));
+  assert(f[0].name === 'jv-admin-ios.ipa' && f[0].kind === 'device' && f[0].size === null && /HTTP 403/.test(errors[0]), 'no size rather than 0');
   console.log('all app build checks passed');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

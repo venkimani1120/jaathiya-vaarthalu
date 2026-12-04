@@ -49,6 +49,13 @@ const { apiData, stubApi, ID, OLD } = require('./fixture');
     // Downloads: the buttons link the release files directly (no GitHub sign-in)
     const dls = await get('/downloads/');
     assert(dls.s === 200 && dls.t.includes('href="https://github.com/o/r/releases/download/admin-android-20261127-1-1/jv-admin-android.apk"') && dls.t.includes('aria-current="page">Downloads<'));
+    // /api/… is the backend's API on the website's own address, with status, type and query kept
+    const site = await get('/api/site', { 'accept-encoding': 'gzip' });
+    assert(site.s === 200 && site.h.get('content-type').startsWith('application/json'));
+    assert(JSON.parse((await get('/api/site')).t).articles.length === apiData().articles.length);
+    assert(JSON.parse((await get(`/api/news/${OLD}?x=1`)).t).title === 'పాత వార్త');
+    const miss = await get('/api/news/nope');
+    assert(miss.s === 404 && JSON.parse(miss.t).error === 'not found');
     const img = await get('/images/win.jpg');
     assert(img.s === 200 && img.t === 'jpeg /images/win.jpg' && img.h.get('content-type') === 'image/jpeg', 'images come from the API');
     assert((await get('/images/missing.jpg')).s === 404 && (await get('/images/.env')).s === 404);
